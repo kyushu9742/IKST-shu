@@ -8,7 +8,7 @@
     <title>IKST集</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet" />
     <style>
       button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
       body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -54,7 +54,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--ink);
-        font-family: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
         line-height: 1.6;
       }
       .wrap { max-width: 1020px; margin: 0 auto; padding: 16px 14px 40px; }
@@ -73,21 +73,21 @@
         padding-bottom: 8px; margin-bottom: 10px;
       }
       .board-station {
-        font-family: "DotGothic16", monospace;
+        font-family: "BIZ UDPGothic", sans-serif;
         color: #f2f5f2; font-size: 1.25rem; letter-spacing: .12em;
       }
       .board-station small { color: #8fa393; font-size: .8rem; letter-spacing: .2em; margin-left: 8px; }
       .board-clock {
-        font-family: "DotGothic16", monospace;
+        font-family: "BIZ UDPGothic", sans-serif;
         color: var(--led-amber); font-size: 1.25rem; letter-spacing: .08em; white-space: nowrap;
       }
       .board-row {
         display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-        font-family: "DotGothic16", monospace;
+        font-family: "BIZ UDPGothic", sans-serif;
       }
       .board-kind {
         background: var(--rapid); color: #fff;
-        font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 900;
+        font-family: "BIZ UDPGothic", sans-serif; font-weight: 700;
         font-size: .95rem; padding: 3px 12px; border-radius: 4px; white-space: nowrap;
       }
       .board-dest { color: var(--led-green); font-size: 1.7rem; letter-spacing: .1em; }
@@ -96,7 +96,7 @@
       .board-track { color: #f2f5f2; font-size: 1.1rem; border: 1px solid #4a554c; border-radius: 4px; padding: 0 8px; }
       .board-msg {
         margin-top: 10px;
-        font-family: "DotGothic16", monospace;
+        font-family: "BIZ UDPGothic", sans-serif;
         color: var(--led-amber); font-size: 1.05rem; letter-spacing: .06em;
         min-height: 1.7em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
       }
@@ -146,7 +146,7 @@
       .num {
         flex: none; width: 40px; height: 40px; border-radius: 50%;
         border: 3px solid var(--accent); color: var(--accent-strong);
-        display: grid; place-items: center; font-weight: 900; font-size: 1.15rem;
+        display: grid; place-items: center; font-weight: 700; font-size: 1.15rem;
         background: var(--surface);
       }
       @media (prefers-color-scheme: dark) { .num { color: var(--accent); } }
@@ -318,7 +318,7 @@
         <button class="ctl-btn toggle" id="loopBtn" type="button" aria-pressed="true" disabled title="常にループします">
           <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span id="loopLabel">ループ：オン（常時）</span></button>
         <button class="ctl-btn stop-all" id="stopAllBtn" type="button">
-          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-1px;margin-right:6px"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="currentColor"/></svg>止める</button>
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-1px;margin-right:6px"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="currentColor"/></svg>全部止める</button>
         <span class="spacer"></span>
         <div class="vol">
           <label for="volSlider">音量</label>
@@ -330,7 +330,7 @@
       <div class="grid" id="grid"></div>
 
       <footer>
-        キーボードの <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> でも鳴らせるよ（もう一度押すと止まるよ）
+        いくつも同時に鳴らせるよ。キーボードの <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> でも鳴らせるよ（もう一度押すと、その音だけ止まるよ）
       </footer>
     </div>
 
@@ -377,77 +377,102 @@
         return s.fileDuration;
       }
 
-      /* ================= 再生状態 ================= */
-      var current = null; // { id, sources:[], timer, raf, startAt, dur, audioEl }
+      /* ================= 再生状態（同時再生対応） ================= */
+      // 再生中の音を id ごとに持つ：{ id: { timer, raf, audioEl } }
+      // 複数のメロディを同時に鳴らせる
+      var playing = {};
       var loopOn = true; // 常にループ
+
+      function soundById(id) {
+        var s = null;
+        SOUNDS.forEach(function (x) { if (x.id === id) s = x; });
+        return s;
+      }
 
       /* ================= 再生制御 ================= */
       var boardMsg = document.getElementById("boardMsg");
       var defaultMsg = boardMsg.textContent;
 
-      function setCardState(id, playing) {
+      function setCardState(id, isPlaying) {
         var card = document.getElementById("card-" + id);
         if (!card) return;
-        card.classList.toggle("playing", playing);
+        card.classList.toggle("playing", isPlaying);
         var pb = card.querySelector(".pb");
-        pb.classList.toggle("on-state", playing);
-        pb.classList.toggle("off-state", !playing);
-        pb.querySelector(".pb-on").setAttribute("aria-pressed", playing ? "true" : "false");
-        pb.querySelector(".pb-off").setAttribute("aria-pressed", playing ? "false" : "true");
-        pb.querySelector(".pb-status-text").textContent = playing ? "再生中" : "停止中";
-        if (!playing) card.querySelector(".progress > i").style.width = "0%";
+        pb.classList.toggle("on-state", isPlaying);
+        pb.classList.toggle("off-state", !isPlaying);
+        pb.querySelector(".pb-on").setAttribute("aria-pressed", isPlaying ? "true" : "false");
+        pb.querySelector(".pb-off").setAttribute("aria-pressed", isPlaying ? "false" : "true");
+        pb.querySelector(".pb-status-text").textContent = isPlaying ? "再生中" : "停止中";
+        if (!isPlaying) card.querySelector(".progress > i").style.width = "0%";
       }
 
-      function stopCurrent() {
-        if (!current) return;
-        var c = current; current = null;
+      // 発車標のメッセージを、再生中の曲すべてに合わせて更新する
+      function updateBoardMsg() {
+        var names = [];
+        SOUNDS.forEach(function (s) { if (playing[s.id]) names.push(s.name); });
+        if (names.length === 0) {
+          boardMsg.innerHTML = defaultMsg;
+          boardMsg.classList.remove("playing");
+        } else {
+          boardMsg.innerHTML = '<span class="note">♪</span> 再生中：' + names.join(" ＋ ");
+          boardMsg.classList.add("playing");
+        }
+      }
+
+      // その曲だけを止める（ほかの曲は鳴り続ける）
+      function stopSound(id) {
+        var c = playing[id];
+        if (!c) return;
+        delete playing[id];
         clearTimeout(c.timer);
         if (c.raf) cancelAnimationFrame(c.raf);
         if (c.audioEl) {
-          try { c.audioEl.pause(); c.audioEl.currentTime = 0; } catch (e) {}
           c.audioEl.onended = null;
+          try { c.audioEl.pause(); c.audioEl.currentTime = 0; } catch (e) {}
         }
-        c.sources.forEach(function (o) { try { o.stop(); } catch (e) {} try { o.disconnect(); } catch (e) {} });
-        setCardState(c.id, false);
-        boardMsg.innerHTML = defaultMsg;
-        boardMsg.classList.remove("playing");
+        setCardState(id, false);
+        updateBoardMsg();
+      }
+
+      // 全部止める
+      function stopAll() {
+        Object.keys(playing).forEach(function (id) { stopSound(id); });
+        updateBoardMsg();
       }
 
       function play(id) {
-        var s = null;
-        SOUNDS.forEach(function (x) { if (x.id === id) s = x; });
+        var s = soundById(id);
         if (!s) return;
-        if (current && current.id === id) { stopCurrent(); return; }
-        stopCurrent();
+        // もう鳴っていたら、その曲だけ止める（トグル）
+        if (playing[id]) { stopSound(id); return; }
 
         var dur = durationOf(s);
         setCardState(id, true);
-        boardMsg.innerHTML = '<span class="note">♪</span> 再生中：' + s.name;
-        boardMsg.classList.add("playing");
         var bar = document.querySelector("#card-" + id + " .progress > i");
 
         var audioEl = new Audio(s.src);
         audioEl.preload = "auto";
         audioEl.volume = document.getElementById("volSlider").value / 100;
-        current = { id: id, sources: [], timer: null, raf: null, startAt: 0, dur: dur, audioEl: audioEl };
+        var entry = { timer: null, raf: null, audioEl: audioEl };
+        playing[id] = entry;
+        updateBoardMsg();
+
         var ftick = function () {
-          if (!current || current.id !== id) return;
+          if (playing[id] !== entry) return;
           var d = audioEl.duration && isFinite(audioEl.duration) ? audioEl.duration : dur;
           var p = d > 0 ? audioEl.currentTime / d : 0;
           bar.style.width = Math.min(100, Math.max(0, p * 100)) + "%";
-          current.raf = requestAnimationFrame(ftick);
+          entry.raf = requestAnimationFrame(ftick);
         };
-        current.raf = requestAnimationFrame(ftick);
+        entry.raf = requestAnimationFrame(ftick);
         audioEl.onended = function () {
-          var wasId = id;
-          stopCurrent();
-          if (loopOn) play(wasId);
+          stopSound(id);
+          if (loopOn) play(id);
         };
         // 読み込み失敗時も固まらないようタイマーで止める
-        current.timer = setTimeout(function () {
-          var wasId = id;
-          stopCurrent();
-          if (loopOn) play(wasId);
+        entry.timer = setTimeout(function () {
+          stopSound(id);
+          if (loopOn) play(id);
         }, (dur + 1.5) * 1000);
         var pr = audioEl.play();
         if (pr && pr.catch) pr.catch(function () {});
@@ -491,9 +516,9 @@
         grid.appendChild(card);
       });
 
-      // ONボタン専用：すでにその音が鳴っていたら何もしない
+      // ONボタン専用：すでにその音が鳴っていたら何もしない（ほかの音は止めない）
       function startSound(id) {
-        if (current && current.id === id) return;
+        if (playing[id]) return;
         play(id);
       }
 
@@ -502,18 +527,22 @@
         if (onBtn) { startSound(onBtn.getAttribute("data-on")); return; }
         var offBtn = e.target.closest("[data-off]");
         if (offBtn) {
-          var oid = offBtn.getAttribute("data-off");
-          if (current && current.id === oid) stopCurrent();
+          // OFFはそのカードの音だけを止める
+          stopSound(offBtn.getAttribute("data-off"));
         }
       });
 
-      document.getElementById("stopAllBtn").addEventListener("click", stopCurrent);
+      document.getElementById("stopAllBtn").addEventListener("click", stopAll);
       // ループは常時オン（切り替え不可）
       var loopBtn = document.getElementById("loopBtn");
       loopBtn.setAttribute("aria-pressed", "true");
       document.getElementById("loopLabel").textContent = "ループ：オン（常時）";
       document.getElementById("volSlider").addEventListener("input", function (e) {
-        if (current && current.audioEl) current.audioEl.volume = e.target.value / 100;
+        // 音量は再生中のすべての音に効く
+        var v = e.target.value / 100;
+        Object.keys(playing).forEach(function (id) {
+          if (playing[id].audioEl) playing[id].audioEl.volume = v;
+        });
       });
       document.addEventListener("keydown", function (e) {
         if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
