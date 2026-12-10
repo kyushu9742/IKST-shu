@@ -409,7 +409,7 @@
       var loopCounts = {};
       function renderLoopCount(id, value) {
         var el = document.querySelector("#card-" + id + " .loop-count");
-        if (el) el.textContent = value.toFixed(1) + "C";
+        if (el) el.textContent = value.toFixed(1) + "c";
       }
       function setLoopCount(id, n) {
         loopCounts[id] = n;
@@ -566,7 +566,7 @@
             '<span class="pb-conduit bottom"></span>' +
             "</div>" +
           "</div>" +
-          '<div class="pb-chorus" aria-label="ループ回数"><b class="loop-count">0.0C</b></div>';
+          '<div class="pb-chorus" aria-label="ループ回数"><b class="loop-count">0.0c</b></div>';
         grid.appendChild(card);
       });
 
