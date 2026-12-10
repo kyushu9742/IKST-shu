@@ -274,6 +274,13 @@
         box-shadow: 0 0 0 rgba(0, 0, 0, 0), inset 0 3px 10px rgba(0, 0, 0, .8);
       }
 
+      .pb-chorus {
+        margin-top: 10px; text-align: center;
+        font-size: 1.05rem; font-weight: 700; letter-spacing: .18em;
+        color: var(--ink-soft);
+      }
+      .pb-chorus b { color: var(--ink); font-size: 1.2rem; }
+
       .eq { display: none; align-items: flex-end; gap: 2px; height: 14px; }
       .card.playing .eq { display: inline-flex; }
       .eq i { width: 3px; background: currentColor; border-radius: 1px; animation: eqb .5s ease-in-out infinite alternate; }
@@ -387,6 +394,14 @@
         return s.fileDuration;
       }
 
+      // ループカウンター：曲ごとに終わったコーラス数を数える（ON直後は0、止めたら0）
+      var loopCounts = {};
+      function setLoopCount(id, n) {
+        loopCounts[id] = n;
+        var el = document.querySelector("#card-" + id + " .loop-count");
+        if (el) el.textContent = n + "C";
+      }
+
       /* ================= 再生状態（同時再生対応） ================= */
       // 再生中の音を id ごとに持つ：{ id: { timer, raf, audioEl } }
       // 複数のメロディを同時に鳴らせる
@@ -430,9 +445,13 @@
       }
 
       // その曲だけを止める（ほかの曲は鳴り続ける）
-      function stopSound(id) {
+      // keepCount=true のときはカウンターを戻さない（ループ継続用）
+      function stopSound(id, keepCount) {
         var c = playing[id];
-        if (!c) return;
+        if (!c) {
+          if (!keepCount) setLoopCount(id, 0);
+          return;
+        }
         delete playing[id];
         clearTimeout(c.timer);
         if (c.raf) cancelAnimationFrame(c.raf);
@@ -441,6 +460,7 @@
           try { c.audioEl.pause(); c.audioEl.currentTime = 0; } catch (e) {}
         }
         setCardState(id, false);
+        if (!keepCount) setLoopCount(id, 0);
         updateBoardMsg();
       }
 
@@ -450,11 +470,14 @@
         updateBoardMsg();
       }
 
-      function play(id) {
+      function play(id, isContinuation) {
         var s = soundById(id);
         if (!s) return;
         // もう鳴っていたら、その曲だけ止める（トグル）
         if (playing[id]) { stopSound(id); return; }
+
+        // 鳴らし始めは0Cのまま、1周終わってループに入るたびに+1（終わったコーラス数を数える）
+        setLoopCount(id, isContinuation ? (loopCounts[id] || 0) + 1 : 0);
 
         var dur = durationOf(s);
         setCardState(id, true);
@@ -476,13 +499,13 @@
         };
         entry.raf = requestAnimationFrame(ftick);
         audioEl.onended = function () {
-          stopSound(id);
-          if (loopOn) play(id);
+          stopSound(id, true);
+          if (loopOn) play(id, true);
         };
         // 読み込み失敗時も固まらないようタイマーで止める
         entry.timer = setTimeout(function () {
-          stopSound(id);
-          if (loopOn) play(id);
+          stopSound(id, true);
+          if (loopOn) play(id, true);
         }, (dur + 1.5) * 1000);
         var pr = audioEl.play();
         if (pr && pr.catch) pr.catch(function () {});
@@ -522,7 +545,8 @@
             '<span class="pb-conduit bottom"></span>' +
             '<span class="pb-conduit bottom"></span>' +
             "</div>" +
-          "</div>";
+          "</div>" +
+          '<div class="pb-chorus" aria-label="ループ回数"><b class="loop-count">0C</b></div>';
         grid.appendChild(card);
       });
 
