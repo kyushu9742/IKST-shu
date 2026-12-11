@@ -116,10 +116,6 @@
       }
       .ctl-btn:active { transform: translateY(1px); }
       .ctl-btn.stop-all { border-color: var(--danger); color: var(--danger); }
-      .ctl-btn.toggle[aria-pressed="true"] {
-        background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
-      }
-      .ctl-btn.toggle:disabled { opacity: 1; cursor: default; }
       .vol {
         display: flex; align-items: center; gap: 8px;
         background: var(--surface); border: 2px solid var(--line);
@@ -322,8 +318,6 @@
 
       <!-- 操作バー -->
       <div class="controls">
-        <button class="ctl-btn toggle" id="loopBtn" type="button" aria-pressed="true" disabled title="常にループします">
-          <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2px;margin-right:6px" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg><span id="loopLabel">ループ：オン（常時）</span></button>
         <button class="ctl-btn stop-all" id="stopAllBtn" type="button">
           <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-1px;margin-right:6px"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="currentColor"/></svg>全部止める</button>
         <span class="spacer"></span>
@@ -422,10 +416,9 @@
       }
 
       /* ================= 再生状態（同時再生対応） ================= */
-      // 再生中の音を id ごとに持つ：{ id: { timer, raf, audioEl } }
-      // 複数のメロディを同時に鳴らせる
+      // 再生中の音を id ごとに持つ：{ id: { raf, audioEl, lastTime } }
+      // 複数のメロディを同時に鳴らせる。ループは Audio 要素の loop で常時オン
       var playing = {};
-      var loopOn = true; // 常にループ
 
       function soundById(id) {
         var s = null;
@@ -463,23 +456,22 @@
         }
       }
 
-      // その曲だけを止める（ほかの曲は鳴り続ける）
-      // keepCount=true のときはカウンターを戻さない（ループ継続用）
-      function stopSound(id, keepCount) {
+      // その曲だけを止める（ほかの曲は鳴り続ける）。カウンターは 0.0c に戻る
+      function stopSound(id) {
         var c = playing[id];
         if (!c) {
-          if (!keepCount) setLoopCount(id, 0);
+          setLoopCount(id, 0);
           return;
         }
         delete playing[id];
-        clearTimeout(c.timer);
         if (c.raf) cancelAnimationFrame(c.raf);
         if (c.audioEl) {
           c.audioEl.onended = null;
+          c.audioEl.onerror = null;
           try { c.audioEl.pause(); c.audioEl.currentTime = 0; } catch (e) {}
         }
         setCardState(id, false);
-        if (!keepCount) setLoopCount(id, 0);
+        setLoopCount(id, 0);
         updateBoardMsg();
       }
 
@@ -489,14 +481,14 @@
         updateBoardMsg();
       }
 
-      function play(id, isContinuation) {
+      function play(id) {
         var s = soundById(id);
         if (!s) return;
         // もう鳴っていたら、その曲だけ止める（トグル）
         if (playing[id]) { stopSound(id); return; }
 
-        // 鳴らし始めは0.0Cのまま、1周終わってループに入るたびに+1（終わったコーラス数を数える）
-        setLoopCount(id, isContinuation ? (loopCounts[id] || 0) + 1 : 0);
+        // 鳴らし始めは0.0c。ループで1周終わるたびに終わったコーラス数を+1する
+        setLoopCount(id, 0);
 
         var dur = durationOf(s);
         setCardState(id, true);
@@ -504,29 +496,30 @@
 
         var audioEl = new Audio(s.src);
         audioEl.preload = "auto";
+        // 同じ Audio 要素のまま loop させる（要素を作り直すとスマホで2周目が始まらないことがある）
+        audioEl.loop = true;
         audioEl.volume = document.getElementById("volSlider").value / 100;
-        var entry = { timer: null, raf: null, audioEl: audioEl };
+        var entry = { raf: null, audioEl: audioEl, lastTime: 0 };
         playing[id] = entry;
         updateBoardMsg();
 
         var ftick = function () {
           if (playing[id] !== entry) return;
           var d = audioEl.duration && isFinite(audioEl.duration) ? audioEl.duration : dur;
-          var p = d > 0 ? audioEl.currentTime / d : 0;
+          var t = audioEl.currentTime || 0;
+          // currentTime が巻き戻ったら1周終わったとみなしてコーラス数を+1
+          if (t + 0.25 < entry.lastTime) {
+            setLoopCount(id, (loopCounts[id] || 0) + 1);
+          }
+          entry.lastTime = t;
+          var p = d > 0 ? t / d : 0;
           bar.style.width = Math.min(100, Math.max(0, p * 100)) + "%";
           updateLoopProgress(id, p);
           entry.raf = requestAnimationFrame(ftick);
         };
         entry.raf = requestAnimationFrame(ftick);
-        audioEl.onended = function () {
-          stopSound(id, true);
-          if (loopOn) play(id, true);
-        };
-        // 読み込み失敗時も固まらないようタイマーで止める
-        entry.timer = setTimeout(function () {
-          stopSound(id, true);
-          if (loopOn) play(id, true);
-        }, (dur + 1.5) * 1000);
+        // 読み込み失敗時は固まらないよう止める
+        audioEl.onerror = function () { stopSound(id); };
         var pr = audioEl.play();
         if (pr && pr.catch) pr.catch(function () {});
       }
@@ -587,10 +580,6 @@
       });
 
       document.getElementById("stopAllBtn").addEventListener("click", stopAll);
-      // ループは常時オン（切り替え不可）
-      var loopBtn = document.getElementById("loopBtn");
-      loopBtn.setAttribute("aria-pressed", "true");
-      document.getElementById("loopLabel").textContent = "ループ：オン（常時）";
       document.getElementById("volSlider").addEventListener("input", function (e) {
         // 音量は再生中のすべての音に効く
         var v = e.target.value / 100;
