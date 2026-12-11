@@ -23,13 +23,7 @@
         --accent: #0a7a43;
         --accent-strong: #065c31;
         --accent-ink: #ffffff;
-        --rapid: #00418e;
         --danger: #c22f2f;
-        --board-bg: #070907;
-        --board-line: #232823;
-        --led-amber: #ffb000;
-        --led-green: #3dff7c;
-        --led-red: #ff5147;
         --shadow: 0 2px 10px rgba(16, 40, 24, .10);
       }
       @media (prefers-color-scheme: dark) {
@@ -43,7 +37,6 @@
           --accent: #2fbf71;
           --accent-strong: #25a35e;
           --accent-ink: #06130b;
-          --rapid: #5b9bd5;
           --shadow: 0 2px 10px rgba(0, 0, 0, .45);
         }
       }
@@ -59,54 +52,10 @@
       }
       .wrap { max-width: 1020px; margin: 0 auto; padding: 16px 14px 40px; }
 
-      /* ---------- 発車標（LEDボード） ---------- */
-      .board {
-        background: var(--board-bg);
-        border: 3px solid var(--board-line);
-        border-radius: 12px;
-        padding: 14px 16px 12px;
-        box-shadow: var(--shadow);
-      }
-      .board-top {
-        display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-        border-bottom: 1px solid var(--board-line);
-        padding-bottom: 8px; margin-bottom: 10px;
-      }
-      .board-station {
-        font-family: "BIZ UDPGothic", sans-serif;
-        color: #f2f5f2; font-size: 1.25rem; letter-spacing: .12em;
-      }
-      .board-station small { color: #8fa393; font-size: .8rem; letter-spacing: .2em; margin-left: 8px; }
-      .board-clock {
-        font-family: "BIZ UDPGothic", sans-serif;
-        color: var(--led-amber); font-size: 1.25rem; letter-spacing: .08em; white-space: nowrap;
-      }
-      .board-row {
-        display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-        font-family: "BIZ UDPGothic", sans-serif;
-      }
-      .board-kind {
-        background: var(--rapid); color: #fff;
-        font-family: "BIZ UDPGothic", sans-serif; font-weight: 700;
-        font-size: .95rem; padding: 3px 12px; border-radius: 4px; white-space: nowrap;
-      }
-      .board-dest { color: var(--led-green); font-size: 1.7rem; letter-spacing: .1em; }
-      .board-dest small { font-size: 1rem; color: #9fe8b6; }
-      .board-time { color: var(--led-amber); font-size: 1.7rem; letter-spacing: .06em; margin-left: auto; }
-      .board-track { color: #f2f5f2; font-size: 1.1rem; border: 1px solid #4a554c; border-radius: 4px; padding: 0 8px; }
-      .board-msg {
-        margin-top: 10px;
-        font-family: "BIZ UDPGothic", sans-serif;
-        color: var(--led-amber); font-size: 1.05rem; letter-spacing: .06em;
-        min-height: 1.7em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-      }
-      .board-msg .note { color: var(--led-red); }
-      .board-msg.playing { color: var(--led-green); }
-
       /* ---------- 操作バー ---------- */
       .controls {
         display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-        margin: 16px 0 14px;
+        margin: 0 0 14px;
       }
       .controls .spacer { flex: 1; }
       .ctl-btn {
@@ -302,21 +251,6 @@
   <body>
     <div class="wrap">
 
-      <!-- 発車標 -->
-      <section class="board" aria-label="発車標">
-        <div class="board-top">
-          <div class="board-station">ちば<small>CHIBA</small></div>
-          <div class="board-clock" id="clock">--:--:--</div>
-        </div>
-        <div class="board-row">
-          <span class="board-kind">快速</span>
-          <span class="board-dest">成田空港<small> ゆき</small></span>
-          <span class="board-track">3番線</span>
-          <span class="board-time" id="depTime">--:--</span>
-        </div>
-        <div class="board-msg" id="boardMsg">ONを おすと メロディが なります</div>
-      </section>
-
       <!-- 操作バー -->
       <div class="controls">
         <button class="ctl-btn stop-all" id="stopAllBtn" type="button">
@@ -421,9 +355,6 @@
       }
 
       /* ================= 再生制御 ================= */
-      var boardMsg = document.getElementById("boardMsg");
-      var defaultMsg = boardMsg.textContent;
-
       function setCardState(id, isPlaying) {
         var card = document.getElementById("card-" + id);
         if (!card) return;
@@ -441,19 +372,6 @@
         }
       }
 
-      // 発車標のメッセージを、再生中の曲すべてに合わせて更新する
-      function updateBoardMsg() {
-        var names = [];
-        SOUNDS.forEach(function (s) { if (playing[s.id]) names.push(s.name); });
-        if (names.length === 0) {
-          boardMsg.innerHTML = defaultMsg;
-          boardMsg.classList.remove("playing");
-        } else {
-          boardMsg.innerHTML = '<span class="note">♪</span> 再生中：' + names.join(" ＋ ");
-          boardMsg.classList.add("playing");
-        }
-      }
-
       // その曲だけを止める（ほかの曲は鳴り続ける）
       function stopSound(id) {
         var c = playing[id];
@@ -466,13 +384,11 @@
           try { c.audioEl.pause(); c.audioEl.currentTime = 0; } catch (e) {}
         }
         setCardState(id, false);
-        updateBoardMsg();
       }
 
       // 全部止める
       function stopAll() {
         Object.keys(playing).forEach(function (id) { stopSound(id); });
-        updateBoardMsg();
       }
 
       function play(id) {
@@ -495,7 +411,6 @@
         chorusEl.textContent = "0.0c";
         var entry = { raf: null, audioEl: audioEl, loops: 0, lastT: 0 };
         playing[id] = entry;
-        updateBoardMsg();
 
         var ftick = function () {
           if (playing[id] !== entry) return;
@@ -587,21 +502,6 @@
         if (n >= 1 && n <= SOUNDS.length) play(SOUNDS[n - 1].id);
       });
 
-      /* ================= 時計と発車時刻 ================= */
-      function pad(n) { return (n < 10 ? "0" : "") + n; }
-      function tickClock() {
-        var now = new Date();
-        document.getElementById("clock").textContent =
-          pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
-        // 次の発車は次の「00分 / 15分 / 30分 / 45分」
-        var dep = new Date(now);
-        dep.setSeconds(0, 0);
-        dep.setMinutes(Math.ceil((now.getMinutes() + (now.getSeconds() > 0 ? 1 : 0)) / 15) * 15 % 60);
-        if (dep <= now) dep.setMinutes(dep.getMinutes() + 15);
-        document.getElementById("depTime").textContent = pad(dep.getHours()) + ":" + pad(dep.getMinutes());
-      }
-      tickClock();
-      setInterval(tickClock, 1000);
     </script>
   </body>
 </html>
